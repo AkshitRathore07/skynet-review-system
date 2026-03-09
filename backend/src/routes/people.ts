@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { db } from "../db/index.js";
 import { users, enrollments, courses, eprRecords } from "../db/schema.js";
-import { eq, ilike, or, sql, count } from "drizzle-orm";
+import { eq, ilike, or, and, count, type SQL } from "drizzle-orm";
 
 const router = Router();
 
@@ -11,7 +11,7 @@ router.get("/", async (req: Request, res: Response) => {
     const { role, search } = req.query;
 
     // Build base conditions
-    const conditions = [];
+    const conditions: SQL[] = [];
     if (role === "student" || role === "instructor") {
       conditions.push(eq(users.role, role));
     } else {
@@ -31,12 +31,6 @@ router.get("/", async (req: Request, res: Response) => {
       );
     }
 
-    // Query all matching users
-    const whereClause =
-      conditions.length > 1
-        ? sql`${conditions.reduce((acc, cond) => sql`${acc} AND ${cond}`)}`
-        : conditions[0];
-
     const people = await db
       .select({
         id: users.id,
@@ -45,7 +39,7 @@ router.get("/", async (req: Request, res: Response) => {
         role: users.role,
       })
       .from(users)
-      .where(whereClause)
+      .where(and(...conditions))
       .orderBy(users.name);
 
     // Enrich with role-specific data
